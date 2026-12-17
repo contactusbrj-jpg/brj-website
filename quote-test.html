@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>BRJ Backend Test</title>
+
+  <script
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async defer>
+  </script>
+
+  <style>
+    body {
+      background: #05090F;
+      color: white;
+      font-family: Arial, sans-serif;
+      max-width: 550px;
+      margin: 60px auto;
+      padding: 24px;
+    }
+
+    h1 {
+      color: #39C3F6;
+    }
+
+    button {
+      background: #39C3F6;
+      color: #05090F;
+      padding: 15px 24px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    pre {
+      background: #111820;
+      padding: 20px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>BRJ Backend Test</h1>
+
+  <p>Internal testing page for the quote inquiry system.
+     This submits fictional client information.</p>
+
+  <div class="cf-turnstile"
+       data-sitekey="0x4AAAAAAG0V_EQx1t_EagSf"
+       data-action="quote_request"
+       data-theme="dark">
+  </div>
+
+  <button id="submitBtn" disabled>
+    Submit Test Inquiry
+  </button>
+
+  <h3>Server Response</h3>
+
+  <pre id="result">Waiting for security verification...</pre>
+
+  <script>
+    const button = document.getElementById("submitBtn");
+    const result = document.getElementById("result");
+
+    const requestId = crypto.randomUUID();
+
+    let submitting = false;
+    let completed = false;
+
+    const checkToken = setInterval(() => {
+      const token = document.querySelector(
+        '[name="cf-turnstile-response"]'
+      )?.value;
+
+      button.disabled =
+        !token || submitting || completed;
+
+      if (token && !submitting && !completed &&
+          result.textContent ===
+          "Waiting for security verification...") {
+        result.textContent = "Ready to submit.";
+      }
+    }, 300);
+
+    button.addEventListener("click", async () => {
+      const token = document.querySelector(
+        '[name="cf-turnstile-response"]'
+      )?.value;
+
+      if (!token || submitting || completed) return;
+
+      submitting = true;
+      button.disabled = true;
+      result.textContent = "Submitting test inquiry...";
+
+      const payload = {
+        fullName: "BRJ Test Client",
+        companyName: "TEST - Internal Verification",
+        email: "test@example.com",
+        phone: "305-555-0100",
+        facilityAddress: "Test Facility, Miami, FL",
+        facilityType: "Professional Office",
+        squareFootage: "5000",
+        cleaningFrequency: "5 days per week",
+        requirements: "Internal backend test only.",
+        requestId: requestId,
+        turnstileToken: token
+      };
+
+      try {
+        const response = await fetch("/api/quote", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+
+        result.textContent =
+          "HTTP Status: " + response.status +
+          "\n\n" + JSON.stringify(data, null, 2);
+
+        if (response.ok && data.success === true) {
+          completed = true;
+          button.textContent = "Test Completed";
+          clearInterval(checkToken);
+        }
+
+      } catch (error) {
+        result.textContent =
+          "Connection failed: " + error.message;
+
+      } finally {
+        submitting = false;
+
+        if (!completed && window.turnstile) {
+          window.turnstile.reset();
+        }
+      }
+    });
+  </script>
+
+</body>
+</html>
